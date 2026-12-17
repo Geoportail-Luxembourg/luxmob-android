@@ -8,4 +8,8 @@
         <item name="colorAccent">@color/colorAccent</item>
     </style>
 
+    <!-- Material 3 (light/dark) theme of the download snackbar only, so it looks like a native
+         Android one; WebViewDownloadHandler adds the system's dynamic colours on Android 12+ -->
+    <style name="DownloadSnackbarTheme" parent="Theme.Material3.DayNight.NoActionBar" />
+
 </resources>

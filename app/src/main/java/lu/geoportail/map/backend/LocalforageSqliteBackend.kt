@@ -1,4 +1,4 @@
-package lu.geoportail.map.backends
+package lu.geoportail.map.backend
 
 import android.content.ContentValues
 import android.content.Context

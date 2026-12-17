@@ -1,4 +1,22 @@
 <resources>
     <string name="app_name">geoportail.lu</string>
     <string name="permission_location">Allow @string/app_name to access your Location? Turn on location services to get your current position.</string>
+    <string name="download_started">Downloading %1$s…</string>
+    <string name="download_saved">%1$s saved to Downloads</string>
+    <string name="download_failed_reason">Download failed: %1$s</string>
+    <string name="download_error_http">the server answered HTTP %1$d</string>
+    <string name="download_error_unhandled_http">unexpected answer from the server</string>
+    <string name="download_error_space">not enough storage space</string>
+    <string name="download_error_network">the connection was interrupted</string>
+    <string name="download_error_redirects">too many redirects</string>
+    <string name="download_error_storage">the file could not be saved</string>
+    <string name="download_error_unknown">unknown error (%1$d)</string>
+    <string name="download_error_unsupported">unsupported link</string>
+    <string name="download_error_permission">storage permission denied</string>
+    <string name="download_error_blob_gone">the file is no longer available in the page</string>
+    <string name="download_error_blob_read">the file could not be read from the page</string>
+    <string name="download_no_app">No installed app can open this file</string>
+    <string name="download_open">Open</string>
+    <string name="download_complete">Download complete</string>
+    <string name="download_channel">Downloads</string>
 </resources>

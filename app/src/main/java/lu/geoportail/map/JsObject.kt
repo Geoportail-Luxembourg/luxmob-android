@@ -7,8 +7,8 @@ import androidx.annotation.Keep
 import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
-import lu.geoportail.map.backends.IBackend
-import lu.geoportail.map.backends.LocalforageSqliteBackend
+import lu.geoportail.map.backend.IBackend
+import lu.geoportail.map.backend.LocalforageSqliteBackend
 import org.apache.commons.text.StringEscapeUtils
 import org.json.JSONArray
 import org.json.JSONObject

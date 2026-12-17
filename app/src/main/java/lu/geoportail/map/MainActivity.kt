@@ -8,7 +8,8 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.widget.FrameLayout
+import android.view.ViewGroup
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -17,6 +18,7 @@ import androidx.core.view.WindowInsetsCompat
 import android.webkit.*
 import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
+import lu.geoportail.map.download.WebViewDownloadHandler
 
 
 class MainActivity : Activity() {
@@ -28,9 +30,10 @@ class MainActivity : Activity() {
         android.Manifest.permission.ACCESS_COARSE_LOCATION
     )
 
-    private val MY_PERMISSIONS_REQUEST_LOCATION = 1
+    private val myPermissionsRequestLocation = 1
     private var mGeoLocationRequestOrigin: String? = null
     private var mGeoLocationCallback: GeolocationPermissions.Callback? = null
+    private lateinit var downloadHandler: WebViewDownloadHandler
     /**
      * Only enabled for debuggable builds.
      * See https://developers.google.com/web/tools/chrome-devtools/remote-debugging/webviews
@@ -49,10 +52,16 @@ class MainActivity : Activity() {
      * Since targetSdk 35 the app is drawn edge-to-edge: keep the web content out of the
      * system bars and display cutout by padding the container with the window insets.
      */
-    private fun wrapInInsetContainer(view: WebView): FrameLayout {
-        val container = FrameLayout(this)
+    private fun wrapInInsetContainer(view: WebView): CoordinatorLayout {
+        // a CoordinatorLayout so that download snackbars are shown inside the padded area,
+        // above the navigation bar, instead of in the edge-to-edge window content
+        val container = CoordinatorLayout(this)
         container.setBackgroundColor(getColor(R.color.colorPrimaryDark))
-        container.addView(view)
+        container.addView(
+            view, CoordinatorLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
             val bars =
                 insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -77,6 +86,9 @@ class MainActivity : Activity() {
         settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
         settings.setGeolocationEnabled(true)
 
+        // without a DownloadListener the WebView ignores every download button of the page
+        downloadHandler = WebViewDownloadHandler(this, view).also { it.install() }
+
         // Without a WebViewClient, every navigation started by the page (e.g. location.reload()
         // in the "App reload needed" modal) is handed to Android and opens the browser.
         val appHost = websiteUrl.toUri().host
@@ -95,9 +107,27 @@ class MainActivity : Activity() {
                 }
                 return true
             }
-        }
 
-        view.setWebChromeClient(object : WebChromeClient() {
+            override fun onPageFinished(view: WebView, url: String?) {
+                downloadHandler.injectPageHooks(view)
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? =
+                if (request.url.host == appHost) downloadHandler.interceptSingleUseDownload(request) else null
+        }
+        // the map's service worker fetches requests itself: they do not go through the WebViewClient
+        ServiceWorkerController.getInstance()
+            .setServiceWorkerClient(object : ServiceWorkerClient() {
+                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
+                    if (request.url.host == appHost) downloadHandler.interceptSingleUseDownload(
+                        request
+                    ) else null
+            })
+
+        view.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
                 mGeoLocationRequestOrigin = null
                 mGeoLocationCallback = null
@@ -114,29 +144,31 @@ class MainActivity : Activity() {
                                 ActivityCompat.requestPermissions(
                                     this@MainActivity,
                                     locationPermissions,
-                                    MY_PERMISSIONS_REQUEST_LOCATION
+                                    myPermissionsRequestLocation
                                 )
                             }
                             .show()
-                    }
-                    else {
+                    } else {
                         mGeoLocationRequestOrigin = origin
                         mGeoLocationCallback = callback
-                        ActivityCompat.requestPermissions(this@MainActivity, locationPermissions, MY_PERMISSIONS_REQUEST_LOCATION)
+                        ActivityCompat.requestPermissions(
+                            this@MainActivity,
+                            locationPermissions,
+                            myPermissionsRequestLocation
+                        )
                     }
-                }
-                else {
+                } else {
                     callback.invoke(origin, true, true)
                 }
             }
-        })
+        }
 
         return view
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         when (requestCode) {
-            MY_PERMISSIONS_REQUEST_LOCATION -> {
+            myPermissionsRequestLocation -> {
                 // If request is cancelled, the result arrays are empty.
                 // Either FINE or COARSE (approximate) location is enough for the map.
                 if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
@@ -155,6 +187,10 @@ class MainActivity : Activity() {
                     }
                 }
                 return
+            }
+
+            WebViewDownloadHandler.PERMISSIONS_REQUEST_STORAGE -> {
+                downloadHandler.onStoragePermissionResult(grantResults)
             }
 
             // Add other 'when' lines to check for other
@@ -180,6 +216,14 @@ class MainActivity : Activity() {
         }
 
         view.loadUrl(websiteUrl)
+    }
+
+    override fun onDestroy() {
+        // the controller is process-wide: its client would otherwise keep this destroyed activity
+        // (through downloadHandler) in memory
+        ServiceWorkerController.getInstance().setServiceWorkerClient(null)
+        downloadHandler.dispose()
+        super.onDestroy()
     }
 
     companion object {

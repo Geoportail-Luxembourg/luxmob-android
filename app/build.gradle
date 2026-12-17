@@ -38,6 +38,7 @@ kotlin {
 dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0"
     implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'com.google.android.material:material:1.14.0'
     implementation 'org.apache.commons:commons-text:1.15.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.2.2'
     testImplementation 'junit:junit:4.13.2'

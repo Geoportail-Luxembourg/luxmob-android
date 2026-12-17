@@ -1,4 +1,4 @@
-package lu.geoportail.map.backends
+package lu.geoportail.map.backend
 
 interface IBackend {
     fun getItem(key: String): String?
